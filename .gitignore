@@ -1,0 +1,10 @@
+node_modules/
+.env
+.DS_Store
+# herramientas locales de diseño y pruebas (no son parte de la página)
+.claude/
+.taste-skill/
+shots/
+versiones/
+.vscode/
+skills-lock.json

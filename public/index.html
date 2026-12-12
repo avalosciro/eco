@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>eco — canciones que suenan como la que te gustó</title>
+  <meta name="description" content="Elegí las canciones que te gustan: una IA escucha su producción y te recomienda otras que suenan parecido. La afinás con cada me gusta.">
+  <meta name="theme-color" content="#0c0b0f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23b57bff'/%3E%3Cstop offset='1' stop-color='%23ff7ac3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='9' fill='url(%23g)'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300..800;1,14..32,300..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+  <header class="nav">
+    <a class="logo" href="#top"><span class="logo-dot"></span>eco</a>
+    <a class="nav-link" href="#app">Buscar canciones</a>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero" id="hero">
+      <div class="hero-inner">
+        <h1 class="hero-title split" id="hero-title">
+          <span class="it">Encontrá canciones que</span> <strong>suenan</strong> <span class="it">como la que</span> <strong class="grad">te gustó</strong>
+        </h1>
+        <p class="sub fade" style="--d:700ms">Una IA escucha tus temas, entiende qué te atrapa de la producción y te trae otros que se sienten igual. Después la afinás con cada me gusta.</p>
+        <div class="fade" style="--d:900ms">
+          <a class="btn btn-primary" href="#app">
+            Buscar canciones
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <p class="hint">Compara el audio de hasta 22 canciones por búsqueda · Gratis, sin cuenta</p>
+        </div>
+      </div>
+
+      <!-- Vista previa del producto: una búsqueda de ejemplo que se reproduce una vez -->
+      <div class="preview" id="preview" aria-hidden="true">
+        <div class="pv-frame">
+          <div class="pv-bar">
+            <span class="pv-title"><span class="logo-dot"></span>eco</span>
+            <span class="pv-tag">Ejemplo</span>
+          </div>
+          <div class="pv-body">
+            <div class="pv-seed">
+              <img src="https://cdn-images.dzcdn.net/images/cover/16400e4d51bfef2fe6f97941e5ed4620/250x250-000000-80-0-0.jpg" alt="" width="52" height="52">
+              <div class="pv-meta"><b>Care For You</b><span>The Marías</span></div>
+              <div class="pv-wave"></div>
+              <span class="pv-status"><span class="pv-status-a">Escuchando</span><span class="pv-status-b">Listo</span></span>
+            </div>
+            <div class="pv-traits">
+              <span style="--k:0">Beat bajito y seco</span>
+              <span style="--k:1">Bajo redondo al frente</span>
+              <span style="--k:2">Mucho aire entre capas</span>
+            </div>
+            <ol class="pv-results">
+              <li style="--k:0">
+                <img src="https://cdn-images.dzcdn.net/images/cover/6f4f35fdc77ef818f0e0e29211cac77f/250x250-000000-80-0-0.jpg" alt="" width="44" height="44">
+                <div class="pv-meta"><b>Show Me How</b><span>Men I Trust</span></div>
+                <span class="pv-bar-match"><i style="--m:.94"></i></span><em>94%</em>
+              </li>
+              <li style="--k:1">
+                <img src="https://cdn-images.dzcdn.net/images/cover/61b09123f6a89985c5c18f1feb41a2b3/250x250-000000-80-0-0.jpg" alt="" width="44" height="44">
+                <div class="pv-meta"><b>After The Storm</b><span>Kali Uchis</span></div>
+                <span class="pv-bar-match"><i style="--m:.88"></i></span><em>88%</em>
+              </li>
+              <li style="--k:2">
+                <img src="https://cdn-images.dzcdn.net/images/cover/11ee1ce5671240536bad29460fad463c/250x250-000000-80-0-0.jpg" alt="" width="44" height="44">
+                <div class="pv-meta"><b>Cigarettes out the Window</b><span>TV Girl</span></div>
+                <span class="pv-bar-match"><i style="--m:.81"></i></span><em>81%</em>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CÓMO FUNCIONA -->
+    <section class="section how">
+      <h2 class="h2 split"><span class="it">Cómo</span> funciona</h2>
+      <p class="lead reveal">No recomienda por género ni por lo que escucha todo el mundo: recomienda por cómo suena.</p>
+      <div class="steps">
+        <article class="card step reveal" style="--d:0ms">
+          <div class="step-vis" aria-hidden="true">
+            <div class="sv-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>curve and li<i class="caret"></i></div>
+            <div class="sv-row"><img src="https://cdn-images.dzcdn.net/images/cover/52fe075f2ba72b81615bb03c192370b5/250x250-000000-80-0-0.jpg" alt="" width="28" height="28"><span><b>Curve and Light</b> · Mid-Air Thief</span></div>
+          </div>
+          <span class="step-n">01</span>
+          <h3>Elegí tus temas</h3>
+          <p>Buscá de 1 a 5 canciones que te encanten. Si querés, contá qué es lo que te gusta de ellas.</p>
+        </article>
+        <article class="card step reveal" style="--d:90ms">
+          <div class="step-vis" aria-hidden="true">
+            <div class="sv-flow">
+              <span>22 ideas</span><i class="sv-line"></i><span>Reales</span><i class="sv-line"></i><span class="sv-hot">Escuchadas</span>
+            </div>
+          </div>
+          <span class="step-n">02</span>
+          <h3>La IA las escucha</h3>
+          <p>Analiza el beat, el bajo, el espacio y la dinámica, propone candidatas y escucha cada una para quedarse solo con las que suenan parecido.</p>
+        </article>
+        <article class="card step reveal" style="--d:160ms">
+          <div class="step-vis" aria-hidden="true">
+            <div class="sv-chips">
+              <span class="like"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-9.8A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7 2.8C19 15.6 12 20 12 20z"/></svg>Beat bajito</span>
+              <span class="dislike"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>Coros enormes</span>
+              <span>Más tranquilo</span>
+            </div>
+          </div>
+          <span class="step-n">03</span>
+          <h3>Afinás con feedback</h3>
+          <p>Marcá lo que te gusta y lo que no, canciones y rasgos. Cada ronda se acerca un poco más.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- APP -->
+    <section class="section app" id="app">
+      <h2 class="h2 split"><span class="it">Contame qué</span> te gustó</h2>
+      <p class="lead reveal">Buscá una canción y agregala. Podés sumar hasta cinco.</p>
+
+      <div class="panel reveal">
+        <div class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <input id="q" type="search" placeholder="Canción o artista…" autocomplete="off" spellcheck="false"
+                 role="combobox" aria-expanded="false" aria-controls="suggest" aria-autocomplete="list" aria-label="Buscar canción">
+          <ul id="suggest" class="suggest" role="listbox" hidden></ul>
+        </div>
+
+        <div class="seeds-head">
+          <span>Tus canciones</span>
+          <span id="seed-count" class="seed-count">0/5</span>
+        </div>
+        <ul id="seeds" class="seeds"></ul>
+        <p id="seeds-empty" class="empty">Todavía no agregaste canciones.</p>
+
+        <label class="note-label" for="note">¿Qué te gusta de estos temas? <span>(opcional)</span></label>
+        <textarea id="note" rows="2" maxlength="500" placeholder="Ej: la explosión del estribillo y cómo después se calma, el beat bajito de fondo…"></textarea>
+
+        <button id="go" class="btn btn-primary btn-wide" disabled>Buscar parecidas</button>
+      </div>
+      <p id="demo-banner" class="demo-banner" hidden>
+        <span class="dot"></span> Modo demo: falta la API key de Gemini, así que los resultados son de ejemplo.
+      </p>
+    </section>
+
+    <!-- RESULTADOS -->
+    <section class="section results" id="results" hidden>
+      <div id="progress" class="progress card" hidden>
+        <ol>
+          <li data-stage="listen"><span>Cargando tus canciones</span></li>
+          <li data-stage="think"><span>Entendiendo qué tienen en común y pensando candidatas</span></li>
+          <li data-stage="verify"><span>Comprobando que existan</span></li>
+          <li data-stage="compare"><span>Escuchando y comparando el audio · puede tardar un minuto</span><em class="detail"></em></li>
+        </ol>
+        <p class="progress-hint">Puede tardar entre 20 y 60 segundos.</p>
+      </div>
+
+      <div id="error" class="error" role="alert" hidden></div>
+
+      <div id="dna" class="dna" hidden>
+        <h2 class="h2"><span class="it">Lo que tienen</span> en común</h2>
+        <p class="lead">Tocá un rasgo una vez si te gusta, dos veces si no lo querés.</p>
+        <div id="traits" class="traits"></div>
+        <details class="per-seed">
+          <summary>Ver el análisis de cada canción</summary>
+          <div id="per-seed" class="per-seed-grid"></div>
+        </details>
+      </div>
+
+      <div id="recs" class="recs" hidden>
+        <div class="recs-head">
+          <h2 class="h2"><span class="it">Te puede</span> gustar</h2>
+          <div id="branches" class="tabs" role="tablist" hidden></div>
+        </div>
+        <p id="branch-desc" class="lead"></p>
+        <p id="audio-note" class="audio-note" hidden></p>
+        <div id="grid" class="grid"></div>
+      </div>
+
+      <div id="refine" class="refine panel" hidden>
+        <h3>Afiná la próxima ronda</h3>
+        <p class="refine-sub">Lo que marques acá y en las canciones se tiene en cuenta en la siguiente búsqueda.</p>
+        <div id="quick" class="quick"></div>
+        <form id="tweak-form" class="refine-row">
+          <input id="tweak" type="text" maxlength="160" placeholder="O escribilo: “menos guitarras, más sintes”" autocomplete="off">
+          <button class="btn btn-ghost" type="submit">Agregar</button>
+        </form>
+        <div id="profile" class="profile"></div>
+        <div class="refine-actions">
+          <button id="again" class="btn btn-primary">Afinar recomendaciones</button>
+          <button id="reset" class="btn btn-ghost">Empezar de nuevo</button>
+        </div>
+      </div>
+
+      <div id="saved" class="saved" hidden>
+        <h3>Tus guardadas</h3>
+        <ul id="saved-list" class="seeds"></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span class="logo-dot"></span> eco · Catálogo y fragmentos de audio: Deezer · Análisis: Gemini
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
