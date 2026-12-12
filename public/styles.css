@@ -136,7 +136,7 @@ main, .nav, .footer { position: relative; z-index: 1; }
 .pv-meta span { font-size: 0.82rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pv-wave { display: flex; align-items: center; gap: 3px; height: 28px; }
 .pv-wave span { width: 3px; height: 100%; border-radius: 2px; background: var(--grad); transform: scaleY(0.18); transition: transform 600ms var(--ease); }
-.preview.play .pv-wave span { animation: wave var(--t) ease-in-out var(--dl) 6 alternate; }
+.preview.listening .pv-wave span { animation: wave var(--t) ease-in-out var(--dl) 6 alternate; }
 .preview.done .pv-wave span { transform: scaleY(calc(var(--h) * 0.45)); }
 @keyframes wave { to { transform: scaleY(var(--h)); } }
 .pv-status { position: relative; min-width: 78px; text-align: right; font-size: 0.78rem; color: var(--muted); }

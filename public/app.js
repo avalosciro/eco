@@ -723,7 +723,7 @@ function playPreview() {
     return;
   }
   setTimeout(() => pv.classList.add('in'), 1000);
-  setTimeout(() => pv.classList.add('play'), 1500);
+  setTimeout(() => pv.classList.add('listening'), 1500);
   setTimeout(() => pv.classList.add('done'), 4300);
 }
 
@@ -753,29 +753,3 @@ fetch('/api/health')
   .then((j) => ($('#demo-banner').hidden = j.mode !== 'demo'))
   .catch(() => {});
 
-// ───────── diagnóstico temporal: abrí la página con ?debug para ver medidas reales del celular ─────────
-if (new URLSearchParams(location.search).has('debug')) {
-  const box = document.createElement('pre');
-  box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;z-index:999;margin:0;padding:8px;max-height:60vh;overflow:auto;' +
-    'font:11px/1.35 monospace;white-space:pre-wrap;color:#0f0;background:rgba(0,0,0,.92);border:1px solid #0f0;border-radius:8px';
-  document.body.append(box);
-  const info = () => {
-    const vv = visualViewport;
-    const lines = [
-      `vw=${innerWidth}x${innerHeight} doc=${document.documentElement.clientWidth} scrollW=${document.documentElement.scrollWidth} dpr=${devicePixelRatio}`,
-      `visualVP=${vv ? `${Math.round(vv.width)}x${Math.round(vv.height)} scale=${vv.scale.toFixed(2)} off=${Math.round(vv.offsetLeft)},${Math.round(vv.offsetTop)}` : '-'} scroll=${scrollX},${scrollY}`,
-      `rem=${getComputedStyle(document.documentElement).fontSize} zoom=${getComputedStyle(document.body).zoom}`,
-      `padre de #preview: ${$('#preview').parentElement.className || $('#preview').parentElement.tagName}`,
-    ];
-    for (const s of ['#hero', '.hero-inner', '.hero-inner > .fade:last-child', '#preview', '.pv-frame', '.pv-body', '.pv-traits']) {
-      const e = $(s); if (!e) continue;
-      const r = e.getBoundingClientRect(); const c = getComputedStyle(e);
-      lines.push(`${s}: x=${Math.round(r.x)} y=${Math.round(r.y)} w=${Math.round(r.width)} h=${Math.round(r.height)} | ${c.display} ${c.flexDirection} ${c.position} w:${c.width} tf:${c.transform.slice(0, 40)}`);
-    }
-    lines.push(navigator.userAgent);
-    box.textContent = lines.join('\n');
-  };
-  info();
-  setTimeout(info, 5000);
-  addEventListener('resize', info);
-}
