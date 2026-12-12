@@ -125,7 +125,7 @@ main, .nav, .footer { position: relative; z-index: 1; }
 .pv-title { display: flex; align-items: center; gap: 7px; font-weight: 600; color: var(--text); }
 .pv-title .logo-dot { width: 7px; height: 7px; }
 .pv-tag { margin-left: auto; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.72rem; color: var(--faint); }
-.pv-body { display: grid; gap: 14px; padding: 16px; }
+.pv-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px; }
 .pv-seed {
   display: flex; align-items: center; gap: 12px; padding: 10px;
   border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.025);
@@ -151,7 +151,7 @@ main, .nav, .footer { position: relative; z-index: 1; }
   opacity: 0; transform: translateY(6px) scale(0.96);
   transition: opacity 400ms var(--ease), transform 400ms var(--ease); transition-delay: calc(var(--k) * 80ms);
 }
-.pv-results { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.pv-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .pv-results li {
   display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px;
   opacity: 0; transform: translateY(8px);
@@ -543,14 +543,18 @@ textarea { resize: vertical; min-height: 64px; line-height: 1.45; }
   .preview { margin-top: 48px; }
   .pv-bar-match { display: none; }
   .pv-wave { display: none; }
-  /* resultados: una columna, portada a la izquierda */
-  .grid { grid-template-columns: 1fr; gap: 10px; }
-  .rec { flex-direction: row; }
-  .rec .cover { width: 116px; flex: none; aspect-ratio: auto; min-height: 116px; }
-  .play { width: 40px; height: 40px; right: 8px; bottom: 10px; }
-  .rec-body { padding: 12px 12px 10px; gap: 6px; }
-  .rec-title { font-size: 0.96rem; }
-  .rec-why { font-size: 0.84rem; }
+  .pv-status { min-width: 0; }
+  /* resultados: una columna. Arriba portada chica + título; abajo, a todo el ancho, el porqué y los botones */
+  .grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .rec { display: grid; grid-template-columns: 100px minmax(0, 1fr); }
+  .rec .cover { grid-column: 1; grid-row: 1; width: 88px; aspect-ratio: 1; margin: 12px 0 0 12px; border-radius: 10px; }
+  .play { width: 36px; height: 36px; right: 6px; bottom: 6px; }
+  .rec-body { display: contents; }
+  .rec-top { grid-column: 2; grid-row: 1; align-self: center; padding: 12px 12px 0; }
+  .rec-title { font-size: 0.98rem; }
+  .rec-why { grid-column: 1 / -1; padding: 12px 14px 0; font-size: 0.86rem; }
+  .rec-actions { grid-column: 1 / -1; padding: 12px 12px 12px; }
+  .rec-actions .fb { flex: 1; justify-content: center; }
   .refine-row { flex-direction: column; }
   .refine-actions .btn { flex: 1; }
 }
