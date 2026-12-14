@@ -99,6 +99,7 @@ function validate(body) {
       approved: cleanTracks(p.approved, 40),
       rejected: cleanTracks(p.rejected, 40),
       seen: cleanTracks(p.seen, 80),
+      albums: cleanList(p.albums, 30, 200),
     },
   };
 }

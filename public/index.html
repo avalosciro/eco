@@ -153,12 +153,22 @@
           <li data-stage="listen"><span>Cargando tus canciones</span></li>
           <li data-stage="think"><span>Entendiendo qué tienen en común y pensando candidatas</span></li>
           <li data-stage="verify"><span>Comprobando que existan</span></li>
-          <li data-stage="compare"><span>Escuchando y comparando el audio · puede tardar un minuto</span><em class="detail"></em></li>
+          <li data-stage="compare"><span>Escuchando y comparando el audio · puede tardar un par de minutos</span><em class="detail"></em></li>
         </ol>
-        <p class="progress-hint">Puede tardar entre 20 y 60 segundos.</p>
+        <p class="progress-hint">En unos 30 segundos ya vas a poder escucharlas; el orden por parecido llega después.</p>
       </div>
 
       <div id="error" class="error" role="alert" hidden></div>
+
+      <nav id="journey" class="journey" aria-labelledby="journey-title" hidden>
+        <div class="journey-head">
+          <h3 id="journey-title">Tu recorrido</h3>
+          <p>Cada ronda queda acá. Tocá una para volver; si afinás desde una anterior, se abre un camino nuevo.</p>
+        </div>
+        <div class="journey-scroll" id="journey-scroll">
+          <div id="journey-map" class="journey-map"></div>
+        </div>
+      </nav>
 
       <div id="dna" class="dna" hidden>
         <h2 class="h2"><span class="it">Lo que tienen</span> en común</h2>
@@ -178,11 +188,13 @@
         <p id="branch-desc" class="lead"></p>
         <p id="audio-note" class="audio-note" hidden></p>
         <div id="grid" class="grid"></div>
+        <article id="album" class="album card" hidden></article>
       </div>
 
       <div id="refine" class="refine panel" hidden>
         <h3>Afiná la próxima ronda</h3>
         <p class="refine-sub">Lo que marques acá y en las canciones se tiene en cuenta en la siguiente búsqueda.</p>
+        <p id="from-round" class="from-round" hidden></p>
         <div id="quick" class="quick"></div>
         <form id="tweak-form" class="refine-row">
           <input id="tweak" type="text" maxlength="160" placeholder="O escribilo: “menos guitarras, más sintes”" autocomplete="off">
@@ -203,7 +215,7 @@
   </main>
 
   <footer class="footer">
-    <span class="logo-dot"></span> eco · Catálogo y fragmentos de audio: Deezer · Análisis: Gemini
+    <span class="logo-dot"></span> eco · Catálogo y fragmentos de audio: Deezer · Links: Spotify · Análisis: Gemini
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

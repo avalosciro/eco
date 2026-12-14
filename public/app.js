@@ -12,6 +12,7 @@ const I = {
   heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-9.8A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7 2.8C19 15.6 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
   x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   ext: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7h8v8M17 7L7 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  spotify: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7.6 9.7c3-1 6.5-.8 9 .8M8.2 12.7c2.4-.8 5.2-.6 7.3.7M8.8 15.5c1.9-.6 3.9-.4 5.5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
 };
 
@@ -20,19 +21,58 @@ const QUICK = ['Más tranquilo', 'Con más energía', 'Más minimalista', 'Más 
 // ───────── estado (se guarda en el navegador) ─────────
 
 const KEY = 'eco:v1';
-const blankProfile = () => ({ likes: [], dislikes: [], notes: [], approved: [], rejected: [], seen: [] });
-const blankState = () => ({ seeds: [], note: '', profile: blankProfile(), analysis: null, tracks: [], branch: null, audioNote: null });
+const MAX_ROUNDS = 30;
+// profile: lo que guía la próxima ronda (vuelve atrás con el recorrido).
+// saved: las canciones que te gustaron, de cualquier ronda (no vuelve atrás).
+const blankProfile = () => ({ likes: [], dislikes: [], notes: [], approved: [], rejected: [], seen: [], albums: [] });
+const blankState = () => ({
+  seeds: [], note: '', profile: blankProfile(), saved: [],
+  rounds: [], current: null,
+  analysis: null, tracks: [], album: null, branch: null, audioNote: null,
+});
 
 let state = blankState();
 try {
-  const saved = JSON.parse(localStorage.getItem(KEY));
-  if (saved && Array.isArray(saved.seeds)) state = { ...blankState(), ...saved, profile: { ...blankProfile(), ...saved.profile } };
+  const stored = JSON.parse(localStorage.getItem(KEY));
+  if (stored && Array.isArray(stored.seeds)) {
+    state = { ...blankState(), ...stored, profile: { ...blankProfile(), ...stored.profile } };
+    if (!Array.isArray(stored.saved)) state.saved = [...state.profile.approved]; // versión anterior
+  }
 } catch {}
-const save = () => {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const roundById = (id) => state.rounds.find((r) => r.id === id);
+
+// Lo que define hacia dónde va la próxima ronda
+const steering = () => {
+  const p = state.profile;
+  return clone({ seeds: state.seeds, note: state.note, likes: p.likes, dislikes: p.dislikes, notes: p.notes, approved: p.approved, rejected: p.rejected });
 };
 
-const mini = (t) => ({ id: t.id, title: t.title, artist: t.artist, cover: t.cover, preview: t.preview, link: t.link, ...(t.typed && { typed: true }) });
+const save = () => {
+  // la ronda que estás viendo recuerda cómo la dejaste
+  const r = roundById(state.current);
+  if (r) r.after = steering();
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    // sin lugar: se olvidan las rondas más viejas
+    if (state.rounds.length > 5) {
+      state.rounds = state.rounds.slice(-Math.floor(state.rounds.length / 2));
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    }
+  }
+};
+
+// Versión anterior, sin recorrido: la búsqueda que había pasa a ser la ronda 1
+if (!state.rounds.length && state.tracks?.length) {
+  state.rounds.push({ id: 'r1', parent: null, n: 1, at: Date.now(), input: steering(), analysis: state.analysis, tracks: state.tracks, album: state.album, audioNote: state.audioNote });
+  state.current = 'r1';
+}
+
+const mini = (t) => ({ id: t.id, title: t.title, artist: t.artist, cover: t.cover, preview: t.preview, link: t.link, ...(t.spotify && { spotify: t.spotify }), ...(t.typed && { typed: true }) });
+// Link exacto si el servidor lo encontró; si no, la búsqueda de ese tema en Spotify
+const spotifyHref = (t) => t.spotify || `https://open.spotify.com/search/${encodeURIComponent(`${t.title} ${t.artist}`.trim())}`;
 const slim = (t) => ({ id: t.id, title: t.title, artist: t.artist });
 const simplify = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const hasId = (list, id) => list.some((t) => String(t.id) === String(id));
@@ -57,7 +97,7 @@ let current = null;
 const refreshed = new Set();
 
 function syncPlayButtons() {
-  $$('[data-play]').forEach((b) => {
+  $$('[data-play]:not([data-seek])').forEach((b) => {
     const on = b.dataset.play === current && !audio.paused;
     b.classList.toggle('is-playing', on);
     b.setAttribute('aria-label', on ? 'Pausar' : 'Escuchar fragmento');
@@ -70,9 +110,18 @@ async function freshPreview(id) {
   return (await r.json()).track?.preview;
 }
 
-async function play(id, url) {
+// Segundo del fragmento donde arrancar (el momento que describe la IA)
+let startAt = 0;
+let lastAt = 0;
+audio.addEventListener('loadedmetadata', () => {
+  if (startAt > 0 && audio.duration > startAt + 2) audio.currentTime = startAt;
+  startAt = 0;
+});
+
+/** seek: true para ir al momento aunque ya esté sonando (el botón del segundo, no el de play/pausa) */
+async function play(id, url, at = 0, seek = false) {
   id = String(id);
-  if (current === id && !audio.paused) return audio.pause();
+  if (current === id && !audio.paused && !seek) return audio.pause();
   if (current !== id) {
     current = id;
     $$('[data-prog]').forEach((el) => (el.style.width = '0'));
@@ -80,7 +129,10 @@ async function play(id, url) {
       try { url = await freshPreview(id); } catch {}
       if (!url) return toast('Esta canción no tiene fragmento disponible.');
     }
+    startAt = lastAt = at;
     audio.src = url;
+  } else if (seek && audio.readyState > 0) {
+    audio.currentTime = at;
   }
   try {
     await audio.play();
@@ -98,6 +150,7 @@ audio.addEventListener('error', async () => {
   try {
     const url = await freshPreview(id);
     if (current !== id || !url) return;
+    startAt = lastAt;
     audio.src = url;
     await audio.play();
   } catch {
@@ -326,8 +379,14 @@ async function run() {
       approved: p.approved.map(slim),
       rejected: p.rejected.map(slim),
       seen: p.seen.slice(-80),
+      albums: p.albums.slice(-30),
     },
   };
+
+  // la nueva ronda cuelga de la que estás viendo: si volviste atrás, se abre un camino nuevo
+  const parentId = state.current;
+  const input = steering();
+  let round = null;
 
   let done = false;
   let shown = false;
@@ -354,13 +413,23 @@ async function run() {
         shown = true;
         done = !partial;
         state.tracks = ev.data.tracks || [];
+        state.album = ev.data.album || null;
         state.audioNote = partial ? null : ev.data.note || null;
         state.listening = partial;
-        if (first) state.branch = null;
+        if (first) {
+          state.branch = null;
+          round = addRound(parentId, input);
+        }
+        Object.assign(round, { analysis: state.analysis, tracks: state.tracks, album: state.album, audioNote: state.audioNote });
         const seenIds = new Set(state.profile.seen.map((t) => String(t.id)));
         state.tracks.forEach((t) => !seenIds.has(String(t.id)) && state.profile.seen.push(slim(t)));
         state.profile.seen = state.profile.seen.slice(-120);
+        if (state.album) {
+          const k = `${state.album.title} — ${state.album.artist}`;
+          if (!state.profile.albums.includes(k)) state.profile.albums = [...state.profile.albums, k].slice(-30);
+        }
         save();
+        renderJourney();
         if (!partial) setStage('all');
         $('#grid').classList.remove('stale');
         renderRecs();
@@ -380,6 +449,11 @@ async function run() {
   } catch (e) {
     $('#progress').hidden = true;
     showError(e.message || 'Algo salió mal. Probá de nuevo.');
+    // si falló antes de mostrar canciones, se vuelve a ver la ronda en la que estabas
+    if (!round) {
+      state.analysis = roundById(state.current)?.analysis ?? state.analysis;
+      renderDNA();
+    }
   } finally {
     setBusy(false);
     $('#grid').classList.remove('stale');
@@ -388,6 +462,172 @@ async function run() {
       renderRecs();
     }
   }
+}
+
+// ───────── recorrido: cada ronda es un punto del mapa ─────────
+
+function addRound(parent, input) {
+  const n = state.rounds.reduce((m, r) => Math.max(m, r.n), 0) + 1;
+  const r = { id: `r${n}-${Date.now().toString(36)}`, parent: parent || null, n, at: Date.now(), input, analysis: null, tracks: [], album: null, audioNote: null };
+  state.rounds.push(r);
+  state.rounds = state.rounds.slice(-MAX_ROUNDS); // las más viejas se olvidan; sus hijas quedan como inicio
+  state.current = r.id;
+  return r;
+}
+
+const childrenOf = (id) => state.rounds.filter((r) => r.parent === id).sort((a, b) => a.n - b.n);
+const uniqBy = (list, key) => [...new Map(list.map((x) => [key(x), x])).values()];
+
+// Volver a una ronda.
+// Si ya habías seguido desde ella, vuelve como la viste: con tus me gusta en esas canciones y esos rasgos,
+// pero sin los ajustes que la llevaron al rumbo siguiente. Si no, vuelve exactamente como la dejaste.
+function goToRound(id) {
+  const r = roundById(id);
+  if (!r || running || id === state.current) return;
+  save(); // la ronda que dejás recuerda cómo estaba
+  const after = r.after || r.input;
+  let s = after;
+  if (childrenOf(id).length) {
+    const trackIds = new Set(r.tracks.map((t) => String(t.id)));
+    const hilo = new Set(r.analysis?.hilo || []);
+    const onThis = (list) => list.filter((t) => trackIds.has(String(t.id)));
+    const onTraits = (list) => list.filter((t) => hilo.has(t));
+    s = {
+      ...r.input,
+      likes: [...new Set([...r.input.likes, ...onTraits(after.likes)])],
+      dislikes: [...new Set([...r.input.dislikes, ...onTraits(after.dislikes)])],
+      approved: uniqBy([...r.input.approved, ...onThis(after.approved)], (t) => String(t.id)),
+      rejected: uniqBy([...r.input.rejected, ...onThis(after.rejected)], (t) => String(t.id)),
+    };
+  }
+  s = clone(s);
+  state.current = id;
+  state.seeds = s.seeds;
+  state.note = s.note;
+  Object.assign(state.profile, { likes: s.likes, dislikes: s.dislikes, notes: s.notes, approved: s.approved, rejected: s.rejected });
+  Object.assign(state, { analysis: r.analysis, tracks: r.tracks, album: r.album, audioNote: r.audioNote, branch: null, listening: false });
+  save();
+
+  $('#note').value = state.note || '';
+  $('#error').hidden = true;
+  renderSeeds();
+  renderDNA();
+  renderRecs();
+  renderProfile();
+  renderJourney();
+  toast(childrenOf(id).length ? `Volviste a la ronda ${r.n}. Si afinás desde acá, se abre un camino nuevo.` : `Estás en la ronda ${r.n}.`);
+}
+
+// Qué cambió para llegar a esta ronda (lo que marca el rumbo)
+function roundChange(r) {
+  const prev = roundById(r.parent)?.input;
+  if (!prev) {
+    const first = r.input.seeds[0];
+    return first ? `Desde “${first.title}”${r.input.seeds.length > 1 ? ` +${r.input.seeds.length - 1}` : ''}` : 'Inicio';
+  }
+  const added = (a, b) => a.filter((x) => !b.includes(x));
+  const ids = (l) => l.map((t) => String(t.id));
+  const parts = [
+    ...added(r.input.notes, prev.notes),
+    ...added(r.input.likes, prev.likes),
+    ...added(r.input.dislikes, prev.dislikes).map((x) => `sin ${x.charAt(0).toLowerCase()}${x.slice(1)}`),
+    ...r.input.seeds.filter((t) => !ids(prev.seeds).includes(String(t.id))).map((t) => `base: ${t.title}`),
+  ];
+  if (!parts.length) return added(ids(r.input.approved), ids(prev.approved)).length ? 'Siguiendo tus me gusta' : 'Otra tanda';
+  return parts[0] + (parts.length > 1 ? ` +${parts.length - 1}` : '');
+}
+
+// Ubica cada ronda: a la derecha de la que salió; los caminos nuevos, una fila más abajo
+function layoutRounds() {
+  const ids = new Set(state.rounds.map((r) => r.id));
+  const roots = state.rounds.filter((r) => !ids.has(r.parent)).sort((a, b) => a.n - b.n);
+  const pos = new Map();
+  let row = 0;
+  let maxCol = 0;
+  const visit = (r, col) => {
+    pos.set(r.id, { col, row });
+    maxCol = Math.max(maxCol, col);
+    const kids = childrenOf(r.id);
+    if (!kids.length) row++;
+    kids.forEach((k) => visit(k, col + 1));
+  };
+  roots.forEach((r) => visit(r, 0));
+  return { pos, cols: maxCol + 1, rows: row };
+}
+
+const NODE_W = 212;
+const NODE_H = 86;
+const GAP_X = 36;
+const GAP_Y = 14;
+
+function renderJourney() {
+  const box = $('#journey');
+  box.hidden = state.rounds.length < 2;
+  renderFromRound();
+  if (box.hidden) return;
+
+  const { pos, cols, rows } = layoutRounds();
+  const W = cols * NODE_W + (cols - 1) * GAP_X;
+  const H = rows * NODE_H + (rows - 1) * GAP_Y;
+  const at = (id) => {
+    const p = pos.get(id);
+    return { x: p.col * (NODE_W + GAP_X), y: p.row * (NODE_H + GAP_Y) };
+  };
+
+  // el camino desde el inicio hasta la ronda que estás viendo
+  const path = new Set();
+  for (let r = roundById(state.current); r; r = roundById(r.parent)) path.add(r.id);
+
+  const edges = state.rounds
+    .filter((r) => pos.has(r.parent))
+    .map((r) => {
+      const a = at(r.parent);
+      const b = at(r.id);
+      const x1 = a.x + NODE_W, y1 = a.y + NODE_H / 2, x2 = b.x, y2 = b.y + NODE_H / 2;
+      const mid = (x1 + x2) / 2;
+      return `<path class="${path.has(r.id) ? 'on' : ''}" d="M${x1} ${y1} C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}"/>`;
+    })
+    .join('');
+
+  const nodes = state.rounds
+    .map((r) => {
+      const { x, y } = at(r.id);
+      const ramas = r.analysis?.ramas || [];
+      const title = ramas[0]?.nombre || 'Recomendaciones';
+      const likes = (r.after || r.input).approved.filter((t) => r.tracks.some((x) => String(x.id) === String(t.id))).length;
+      const covers = r.tracks.slice(0, 3).map((t) => `<img src="${esc(t.cover)}" alt="" loading="lazy">`).join('');
+      const isCurrent = r.id === state.current;
+      const change = roundChange(r);
+      return `<button class="jnode${isCurrent ? ' is-current' : ''}${path.has(r.id) ? ' on-path' : ''}" data-round="${esc(r.id)}"
+          style="left:${x}px;top:${y}px" ${isCurrent ? 'aria-current="step"' : ''}
+          aria-label="Ronda ${r.n}: ${esc(title)}. ${esc(change)}${likes ? `. ${likes} me gusta` : ''}">
+        <span class="jcovers">${covers}</span>
+        <span class="jtext">
+          <span class="jn">Ronda ${r.n}${likes ? ` <i>${I.heart}${likes}</i>` : ''}</span>
+          <b>${esc(title)}</b>
+          <span class="jchange">${esc(change)}</span>
+        </span>
+      </button>`;
+    })
+    .join('');
+
+  const map = $('#journey-map');
+  map.style.width = `${W}px`;
+  map.style.height = `${H}px`;
+  map.innerHTML = `<svg class="jedges" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${edges}</svg>${nodes}`;
+
+  // que la ronda actual quede a la vista sin mover la página
+  const cur = $('.jnode.is-current', map);
+  const scroller = $('#journey-scroll');
+  if (cur) scroller.scrollLeft = Math.max(0, cur.offsetLeft - (scroller.clientWidth - NODE_W) / 2);
+}
+
+function renderFromRound() {
+  const r = roundById(state.current);
+  const el = $('#from-round');
+  const branching = r && childrenOf(r.id).length > 0;
+  el.hidden = !branching;
+  if (branching) el.textContent = `Estás en la ronda ${r.n}. Si afinás desde acá, se abre un camino nuevo en tu recorrido.`;
 }
 
 // ───────── lo que tienen en común ─────────
@@ -436,13 +676,28 @@ function cycleTrait(t) {
 // escalonado irregular: rápido al principio, se va frenando
 const STAGGER = [0, 50, 90, 125, 155, 180, 200, 220, 235, 250, 262, 274];
 
+const clock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+
+// Lo que la IA escuchó en el fragmento, con un botón que lo hace sonar desde ese segundo.
+// Si todavía no lo escuchó (o no pudo), se muestra la idea con la que la propuso, avisando.
+function whyBlock(t) {
+  const playAt = t.heard && t.moment
+    ? `<button class="moment" data-play="${esc(t.id)}" data-src="${esc(t.preview)}" data-at="${t.moment}" data-seek
+         aria-label="Escuchar el fragmento desde el segundo ${t.moment}" title="Escuchar desde acá">${I.play}${clock(t.moment)}</button>`
+    : '';
+  const text = t.heard || t.why || t.idea || '';
+  const unheard = !t.heard && !t.why && !state.listening;
+  return `<p class="rec-why">${playAt}${unheard ? '<span class="why-tag">Sin escuchar el fragmento</span> ' : ''}${esc(text)}</p>
+    ${t.beyond ? `<p class="rec-beyond"><b>En el tema entero:</b> ${esc(t.beyond)}</p>` : ''}`;
+}
+
 function card(t, i) {
   const liked = hasId(state.profile.approved, t.id);
   const rejected = hasId(state.profile.rejected, t.id);
   return `<article class="card rec reveal ${liked ? 'is-liked' : ''} ${rejected ? 'is-rejected' : ''}" style="--d:${STAGGER[Math.min(i, STAGGER.length - 1)]}ms" data-id="${esc(t.id)}">
     <div class="cover">
       <img src="${esc(t.coverBig || t.cover)}" alt="" loading="lazy">
-      <button class="play" data-play="${esc(t.id)}" data-src="${esc(t.preview)}" aria-label="Escuchar fragmento">${I.play}${I.pause}</button>
+      <button class="play" data-play="${esc(t.id)}" data-src="${esc(t.preview)}" data-at="${t.heard && t.moment ? t.moment : 0}" aria-label="Escuchar fragmento">${I.play}${I.pause}</button>
       <div class="prog"><span data-prog="${esc(t.id)}"></span></div>
     </div>
     <div class="rec-body">
@@ -450,11 +705,14 @@ function card(t, i) {
         <div class="t-meta"><h3 class="rec-title">${esc(t.title)}</h3><p class="rec-artist">${esc(t.artist)}</p></div>
         ${t.score != null ? `<span class="match" title="Qué tan parecido suena, según la IA">${t.score}%</span>` : ''}
       </div>
-      <p class="rec-why">${esc(t.why)}</p>
+      ${whyBlock(t)}
+      <p class="rec-listen">Entera en
+        <a href="${esc(spotifyHref(t))}" target="_blank" rel="noopener">Spotify${I.ext}</a>
+        <a href="${esc(t.link)}" target="_blank" rel="noopener">Deezer${I.ext}</a>
+      </p>
       <div class="rec-actions">
         <button class="fb up" data-fb="up" aria-pressed="${liked}">${I.heart}<span>Me gusta</span></button>
         <button class="fb down" data-fb="down" aria-pressed="${rejected}">${I.x}<span>No</span></button>
-        <a class="ext" href="${esc(t.link)}" target="_blank" rel="noopener" aria-label="Abrir en Deezer" title="Abrir en Deezer">${I.ext}</a>
       </div>
     </div>
   </article>`;
@@ -486,26 +744,59 @@ function renderRecs() {
   const shown = multi ? tracks.filter((t) => t.branch === state.branch) : tracks;
   $('#grid').innerHTML = shown.map(card).join('');
   observe($('#grid'));
+  renderAlbum();
   syncPlayButtons();
 }
 
+// Un disco por ronda, para escuchar entero
+function renderAlbum() {
+  const a = state.album;
+  const el = $('#album');
+  el.hidden = !a;
+  if (!a) return;
+  const s = a.start;
+  const kind = a.type === 'ep' ? 'EP' : '';
+  const meta = [a.artist, a.year, kind, a.nbTracks ? `${a.nbTracks} ${a.nbTracks === 1 ? 'tema' : 'temas'}` : ''].filter(Boolean);
+  el.innerHTML = `
+    <div class="album-cover"><img src="${esc(a.coverBig || a.cover)}" alt="" loading="lazy"></div>
+    <div class="album-body">
+      <p class="album-eyebrow">El disco de esta ronda · para escuchar entero</p>
+      <h3 class="album-title">${esc(a.title)}</h3>
+      <p class="album-meta">${esc(meta.join(' · '))}</p>
+      ${a.why ? `<p class="album-why">${esc(a.why)}</p>` : ''}
+      <div class="album-start">
+        <button class="play-round" data-play="${esc(s.id)}" data-src="${esc(s.preview)}" data-at="${s.heard && s.moment ? s.moment : 0}"
+          aria-label="Escuchar fragmento de ${esc(s.title)}">${I.play}${I.pause}</button>
+        <div class="t-meta">
+          <div class="album-start-label">Empezá por</div>
+          <div class="t-title">${esc(s.title)}</div>
+          <div class="album-prog"><span data-prog="${esc(s.id)}"></span></div>
+        </div>
+      </div>
+      ${s.heard || s.beyond ? whyBlock(s) : ''}
+      <p class="rec-listen">Entero en
+        <a href="${esc(a.spotify || `https://open.spotify.com/search/${encodeURIComponent(`${a.title} ${a.artist}`)}`)}" target="_blank" rel="noopener">Spotify${I.ext}</a>
+        <a href="${esc(a.link)}" target="_blank" rel="noopener">Deezer${I.ext}</a>
+      </p>
+    </div>`;
+}
+
+/** kind: 'up' (me gusta), 'down' (no) o 'unsave' (quitar de tus guardadas) */
 function feedback(id, kind) {
-  const t = state.tracks.find((x) => String(x.id) === String(id)) || state.profile.approved.find((x) => String(x.id) === String(id));
+  const byId = (x) => String(x.id) === String(id);
+  const t = state.tracks.find(byId) || state.saved.find(byId) || state.profile.approved.find(byId);
   if (!t) return;
   const p = state.profile;
-  if (kind === 'up') {
-    const on = !hasId(p.approved, id);
-    p.approved = without(p.approved, id);
-    p.rejected = without(p.rejected, id);
-    if (on) {
-      p.approved.push(mini(t));
-      toast('Guardada. La próxima ronda va a buscar más en esa dirección.');
-    }
-  } else {
-    const on = !hasId(p.rejected, id);
-    p.approved = without(p.approved, id);
-    p.rejected = without(p.rejected, id);
-    if (on) p.rejected.push(mini(t));
+  const on = kind === 'up' ? !hasId(p.approved, id) : kind === 'down' ? !hasId(p.rejected, id) : false;
+  p.approved = without(p.approved, id);
+  p.rejected = without(p.rejected, id);
+  state.saved = without(state.saved, id);
+  if (on && kind === 'up') {
+    p.approved.push(mini(t));
+    state.saved.push(mini(t));
+    toast('Guardada. Para sumarla a tus likes de Spotify, abrila con el botón de Spotify.');
+  } else if (on && kind === 'down') {
+    p.rejected.push(mini(t));
   }
   save();
   const el = $(`.rec[data-id="${CSS.escape(String(id))}"]`);
@@ -519,6 +810,7 @@ function feedback(id, kind) {
   }
   renderProfile();
   renderSaved();
+  renderJourney();
 }
 
 // ───────── perfil y guardadas ─────────
@@ -548,14 +840,14 @@ function renderProfile() {
 }
 
 function renderSaved() {
-  const list = state.profile.approved;
+  const list = state.saved;
   $('#saved').hidden = !list.length;
   $('#saved-list').innerHTML = list
     .map((t) =>
       seedRow(
         t,
         `<button class="icon-btn text" data-seedify="${esc(t.id)}" title="Usarla como canción base">${I.plus}base</button>
-         <a class="icon-btn" href="${esc(t.link)}" target="_blank" rel="noopener" aria-label="Abrir en Deezer">${I.ext}</a>
+         <a class="icon-btn" href="${esc(spotifyHref(t))}" target="_blank" rel="noopener" aria-label="Abrir en Spotify" title="Abrir en Spotify">${I.spotify}</a>
          <button class="icon-btn" data-fb-saved="${esc(t.id)}" aria-label="Quitar de guardadas">${I.x}</button>`,
       ),
     )
@@ -577,7 +869,9 @@ document.addEventListener('click', (e) => {
   let el;
   if ((el = t.closest('[data-play]'))) {
     e.preventDefault();
-    play(el.dataset.play, el.dataset.src);
+    play(el.dataset.play, el.dataset.src, Number(el.dataset.at) || 0, el.hasAttribute('data-seek'));
+  } else if ((el = t.closest('[data-round]'))) {
+    goToRound(el.dataset.round);
   } else if ((el = t.closest('[data-remove-seed]'))) {
     state.seeds = without(state.seeds, el.dataset.removeSeed);
     renderSeeds();
@@ -591,7 +885,7 @@ document.addEventListener('click', (e) => {
   } else if ((el = t.closest('[data-fb]'))) {
     feedback(el.closest('.rec').dataset.id, el.dataset.fb);
   } else if ((el = t.closest('[data-fb-saved]'))) {
-    feedback(el.dataset.fbSaved, 'up');
+    feedback(el.dataset.fbSaved, 'unsave');
   } else if ((el = t.closest('[data-quick]'))) {
     toggleNote(el.dataset.quick);
   } else if ((el = t.closest('[data-unprofile]'))) {
@@ -604,7 +898,7 @@ document.addEventListener('click', (e) => {
     renderProfile();
     renderDNA();
   } else if ((el = t.closest('[data-seedify]'))) {
-    const tr = state.profile.approved.find((x) => String(x.id) === el.dataset.seedify);
+    const tr = state.saved.find((x) => String(x.id) === el.dataset.seedify);
     if (tr) {
       addSeed(tr);
       if (hasId(state.seeds, tr.id)) toast(`"${tr.title}" ahora es una de tus canciones base.`);
@@ -627,9 +921,12 @@ $('#tweak-form').addEventListener('submit', (e) => {
   $('#tweak').value = '';
 });
 
+// Empieza un recorrido nuevo. Tus guardadas se mantienen.
 $('#reset').addEventListener('click', () => {
   audio.pause();
+  const keep = state.saved;
   state = blankState();
+  state.saved = keep;
   save();
   $('#note').value = '';
   $('#results').hidden = true;
@@ -639,6 +936,7 @@ $('#reset').addEventListener('click', () => {
   renderRecs();
   renderProfile();
   renderSaved();
+  renderJourney();
   $('#app').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
   setTimeout(() => q.focus({ preventScroll: true }), 600);
 });
@@ -737,6 +1035,7 @@ onScroll();
 const showHero = () => $('#hero-title').classList.add('in');
 Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 600))]).then(() => requestAnimationFrame(showHero));
 
+state.listening = false; // si se cerró la página a mitad de una búsqueda
 $('#note').value = state.note || '';
 renderSeeds();
 renderProfile();
@@ -745,6 +1044,7 @@ if (state.tracks?.length || state.analysis) {
   $('#results').hidden = false;
   renderDNA();
   renderRecs();
+  renderJourney();
   $('#refine').hidden = !state.tracks?.length;
 }
 
