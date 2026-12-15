@@ -555,10 +555,10 @@ function layoutRounds() {
   return { pos, cols: maxCol + 1, rows: row };
 }
 
-const NODE_W = 256; // ancho para que el nombre de la ronda entre en dos líneas sin cortarse
-const NODE_H = 112;
-const GAP_X = 40;
-const GAP_Y = 16;
+const NODE_W = 212;
+const NODE_H = 86;
+const GAP_X = 36;
+const GAP_Y = 14;
 
 function renderJourney() {
   const box = $('#journey');
@@ -605,7 +605,7 @@ function renderJourney() {
         <span class="jtext">
           <span class="jn">Ronda ${r.n}${likes ? ` <i>${I.heart}${likes}</i>` : ''}</span>
           <b>${esc(title)}</b>
-          <span class="jchange" title="${esc(change)}">${esc(change)}</span>
+          <span class="jchange">${esc(change)}</span>
         </span>
       </button>`;
     })
@@ -632,8 +632,6 @@ function renderFromRound() {
 
 // ───────── lo que tienen en común ─────────
 
-const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
-
 const traitState = (t) => (state.profile.likes.includes(t) ? 'like' : state.profile.dislikes.includes(t) ? 'dislike' : 'none');
 
 function renderDNA() {
@@ -643,7 +641,7 @@ function renderDNA() {
   $('#traits').innerHTML = a.hilo
     .map((t, i) => {
       const st = traitState(t);
-      return `<button class="trait" style="--i:${i}" data-trait="${esc(t)}" data-state="${st}" aria-pressed="${st !== 'none'}">${st === 'dislike' ? I.x : I.heart}<span>${esc(cap(t))}</span></button>`;
+      return `<button class="trait" style="--i:${i}" data-trait="${esc(t)}" data-state="${st}" aria-pressed="${st !== 'none'}">${st === 'dislike' ? I.x : I.heart}<span>${esc(t)}</span></button>`;
     })
     .join('');
   $('#per-seed').innerHTML = a.analisis
@@ -689,10 +687,7 @@ function whyBlock(t) {
     : '';
   const text = t.heard || t.why || t.idea || '';
   const unheard = !t.heard && !t.why && !state.listening;
-  const status = playAt || unheard
-    ? `<div class="rec-status">${playAt}${unheard ? '<span class="why-tag">Sin escuchar el fragmento</span>' : ''}</div>`
-    : '';
-  return `${status}${text ? `<p class="rec-why">${esc(text)}</p>` : ''}
+  return `<p class="rec-why">${playAt}${unheard ? '<span class="why-tag">Sin escuchar el fragmento</span> ' : ''}${esc(text)}</p>
     ${t.beyond ? `<p class="rec-beyond"><b>En el tema entero:</b> ${esc(t.beyond)}</p>` : ''}`;
 }
 
@@ -710,16 +705,14 @@ function card(t, i) {
         <div class="t-meta"><h3 class="rec-title">${esc(t.title)}</h3><p class="rec-artist">${esc(t.artist)}</p></div>
         ${t.score != null ? `<span class="match" title="Qué tan parecido suena, según la IA">${t.score}%</span>` : ''}
       </div>
-      <div class="rec-detail">${whyBlock(t)}</div>
-      <div class="rec-foot">
-        <p class="rec-listen">Entera en
-          <a href="${esc(spotifyHref(t))}" target="_blank" rel="noopener">Spotify${I.ext}</a>
-          <a href="${esc(t.link)}" target="_blank" rel="noopener">Deezer${I.ext}</a>
-        </p>
-        <div class="rec-actions">
-          <button class="fb up" data-fb="up" aria-pressed="${liked}">${I.heart}<span>Me gusta</span></button>
-          <button class="fb down" data-fb="down" aria-pressed="${rejected}">${I.x}<span>No</span></button>
-        </div>
+      ${whyBlock(t)}
+      <p class="rec-listen">Entera en
+        <a href="${esc(spotifyHref(t))}" target="_blank" rel="noopener">Spotify${I.ext}</a>
+        <a href="${esc(t.link)}" target="_blank" rel="noopener">Deezer${I.ext}</a>
+      </p>
+      <div class="rec-actions">
+        <button class="fb up" data-fb="up" aria-pressed="${liked}">${I.heart}<span>Me gusta</span></button>
+        <button class="fb down" data-fb="down" aria-pressed="${rejected}">${I.x}<span>No</span></button>
       </div>
     </div>
   </article>`;
@@ -780,7 +773,7 @@ function renderAlbum() {
           <div class="album-prog"><span data-prog="${esc(s.id)}"></span></div>
         </div>
       </div>
-      ${s.heard || s.beyond ? `<div class="rec-detail">${whyBlock(s)}</div>` : ''}
+      ${s.heard || s.beyond ? whyBlock(s) : ''}
       <p class="rec-listen">Entero en
         <a href="${esc(a.spotify || `https://open.spotify.com/search/${encodeURIComponent(`${a.title} ${a.artist}`)}`)}" target="_blank" rel="noopener">Spotify${I.ext}</a>
         <a href="${esc(a.link)}" target="_blank" rel="noopener">Deezer${I.ext}</a>
@@ -824,7 +817,7 @@ function feedback(id, kind) {
 
 function pchip(kind, text) {
   const icon = kind === 'like' ? I.heart : kind === 'dislike' ? I.x : '';
-  return `<span class="pchip ${kind}">${icon}<span>${esc(cap(text))}</span><button data-unprofile="${kind}" data-text="${esc(text)}" aria-label="Quitar ${esc(text)}">${I.x}</button></span>`;
+  return `<span class="pchip ${kind}">${icon}${esc(text)}<button data-unprofile="${kind}" data-text="${esc(text)}" aria-label="Quitar ${esc(text)}">${I.x}</button></span>`;
 }
 
 function renderQuick() {
